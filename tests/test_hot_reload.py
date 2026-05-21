@@ -6,8 +6,10 @@ Test hot-reload functionality of SKILL tools
 
 import sys
 from pathlib import Path
+import pytest
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from src.tools.bridge_utils import rb_exec
 from src.tools.skill_tools_manager import (
     list_skill_tools, 
     create_skill_tool, 
@@ -28,6 +30,9 @@ def test_hot_reload():
     tools_list = list_skill_tools()
     assert isinstance(tools_list, str), "list_skill_tools should return a string"
     print(tools_list)
+
+    if not rb_exec("1+1", timeout=2):
+        pytest.skip("RAMIC Bridge is not reachable; skipping live SKILL execution test")
     
     # Step 2: Create a new tool
     print("\n[Step 2] Create a new tool 'test_hot_reload':")
@@ -80,4 +85,3 @@ printf("Hot reload test - Version 2 (UPDATED)\\n")
 
 if __name__ == "__main__":
     test_hot_reload()
-

@@ -24,6 +24,8 @@ import json
 from pathlib import Path
 from typing import Dict, Any
 
+import pytest
+
 # Add project root directory to Python path
 project_root = Path(__file__).parent.parent
 sys.path.insert(0, str(project_root))
@@ -71,6 +73,23 @@ def find_example_images():
                 example_images.extend(example_path.rglob(pattern))
     
     return sorted(example_images, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+@pytest.fixture
+def image_path():
+    """Provide an example image only for explicit external image API tests."""
+    enabled = os.environ.get("RUN_IMAGE_VISION_TESTS", "").strip().lower()
+    if enabled not in {"1", "true", "yes"}:
+        pytest.skip("Set RUN_IMAGE_VISION_TESTS=1 to run external image vision tests")
+
+    if not check_env_config():
+        pytest.skip("IMAGE_API_BASE and IMAGE_API_KEY are required for image vision tests")
+
+    example_images = find_example_images()
+    if not example_images:
+        pytest.skip("No example image found in output/")
+
+    return str(example_images[0])
 
 
 def test_analyze_image_path(image_path: str):
@@ -237,4 +256,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
