@@ -11,8 +11,18 @@
 #   ./run_drc.csh LLM_Layout_Design test_DRC layout T28
 
 # Initialize environment
-source /home/cshrc/.cshrc.cadence.IC618SP201
-source /home/cshrc/.cshrc.mentor
+# Prefer site setup scripts when available; otherwise use prime-voyager defaults.
+if ( -f /home/cshrc/.cshrc.cadence.IC618SP201 ) then
+    source /home/cshrc/.cshrc.cadence.IC618SP201
+else if ( -d /opt/cadence/IC231/tools/dfII/bin ) then
+    set path = ( /opt/cadence/IC231/tools/dfII/bin $path )
+endif
+
+if ( -f /home/cshrc/.cshrc.mentor ) then
+    source /home/cshrc/.cshrc.mentor
+else if ( -d /opt/mentor/Calibre2025/aok_cal_2025.2_14.11/bin ) then
+    set path = ( /opt/mentor/Calibre2025/aok_cal_2025.2_14.11/bin $path )
+endif
 
 # Determine script directory
 set SCRIPT_DIR = `dirname "$0"`
@@ -228,7 +238,7 @@ if ( $status != 0 ) then
     echo "Error: XStream Out failed. Checking log file..."
     echo "runDir='$runDir' logFile='$logFile'"
     if ( -f "$runDir/$logFile" ) then
-        echo "Contents of $runDir/$logFile:"
+        echo "Contents of ${runDir}/${logFile}:"
         cat "$runDir/$logFile"
     else
         echo "Log file not found: $runDir/$logFile"
@@ -243,7 +253,11 @@ cd $runDir
 
 pwd
 
-echo "LM_LICENSE_FILE: $LM_LICENSE_FILE"
+if ( $?LM_LICENSE_FILE ) then
+    echo "LM_LICENSE_FILE: $LM_LICENSE_FILE"
+else
+    echo "LM_LICENSE_FILE: <unset>"
+endif
 
 $MGC_HOME/bin/calibre -drc -hier -turbo -turbo_litho -hyper -nowait $tmpRuleFile
 if ( $status != 0 ) then

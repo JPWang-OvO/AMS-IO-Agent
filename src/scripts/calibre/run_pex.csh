@@ -238,7 +238,11 @@ cd $runDir
 
 pwd
 
-echo "LM_LICENSE_FILE: $LM_LICENSE_FILE"
+if ( $?LM_LICENSE_FILE ) then
+    echo "LM_LICENSE_FILE: $LM_LICENSE_FILE"
+else
+    echo "LM_LICENSE_FILE: <unset>"
+endif
 
 # Run Calibre PEX
 $MGC_HOME/bin/calibre -xrc -phdb -turbo -nowait $tmpRuleFile

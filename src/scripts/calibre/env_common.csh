@@ -21,15 +21,15 @@ set PROJECT_ROOT = `dirname "$PROJECT_ROOT"`  # src -> project root
 # === Calibre / PDK / run dirs - update these paths to your site defaults ===
 # Layer map for strmout / XStream
 # T28 layer map
-setenv PDK_LAYERMAP_28 /home/process/tsmc28n/PDK_mmWave/iPDK_CRN28HPC+ULL_v1.8_2p2a_20190531/tsmcN28/tsmcN28.layermap
+setenv PDK_LAYERMAP_28 /opt/techlib/TSMC28mmWave/ANALOG_Nov_2021/tsmcN28/tsmcN28.layermap
 # T180 layer map
 setenv PDK_LAYERMAP_180 /home/process/tsmc180bcd_gen2_2022/PDK/TSMC180BCD/tsmc18/tsmc18.layermap
 
 # Setup Calibre environment
-setenv MGC_HOME /home/mentor/calibre/calibre2022/aoj_cal_2022.1_36.16
+setenv MGC_HOME /opt/mentor/Calibre2025/aok_cal_2025.2_14.11
 
 # Include files for LVS (28nm / 180nm)
-setenv incFILE_28 /home/process/tsmc28n/PDK_mmWave/iPDK_CRN28HPC+ULL_v1.8_2p2a_20190531/tsmcN28/../Calibre/lvs/source.added
+setenv incFILE_28 /opt/techlib/TSMC28mmWave/ANALOG_Nov_2021/Calibre/lvs/source.added
 setenv incFILE_180 /home/dmanager/shared_lib/TSMC180MS/calibre_rule/lvs/source.added
 
 # Path to cds.lib used by strmout/si (technology node specific)
@@ -56,7 +56,7 @@ setenv CALIBRE_RULE_FILE_28 ${SCRIPT_DIR}/T28/_calibre_T28.rcx_
 setenv CALIBRE_RULE_FILE_180 ${SCRIPT_DIR}/T180/_calibre_T180.rcx_
 
 # LVS rule files (28nm / 180nm)
-setenv LVS_RULE_FILE_28 ${SCRIPT_DIR}/T28/_calibre_T28.lvs_
+setenv LVS_RULE_FILE_28 /home/jpwang/storage/galileo_bkp/Design_Setup/tsmc28/T28_mw_calibre/t28_calibre_rules/calibre.lvs
 setenv LVS_RULE_FILE_180 ${SCRIPT_DIR}/T180/_calibre_T180.lvs_
 
 # DRC rule files (28nm / 180nm)
