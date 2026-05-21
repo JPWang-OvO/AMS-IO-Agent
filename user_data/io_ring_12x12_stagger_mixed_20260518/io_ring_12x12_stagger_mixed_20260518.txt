@@ -1,0 +1,30 @@
+IO_28nm_12x12_stagger_mixed_20260518: |
+Task: Generate IO ring schematic and layout design for Cadence Virtuoso.
+
+  Design requirements:
+  12 pads per side. Counterclockwise placement through left, bottom, right, top.
+  Must include stagger/inner pads using PAD60NU, digital inputs, digital outputs,
+  digital power pads, analog power pads, and analog signal pads.
+
+  SIGNAL CONFIGURATION
+  Analog signals: VINP VINN VCM VREF IBIAS TEMP_MON VREFP VREFN PLL_IN ATEST AMP_BIAS VREF_CORE ADC_CM PLL_BIAS
+  Analog power: AVDD AVSS AVDD_L AVSS_L AVDD_PLL AVSS_PLL VDD_ADC VSS_ADC
+  Digital inputs: D_IN0 D_IN1 D_IN2 D_IN3 D_IN4 GPIO0 SPI_CLK SPI_MOSI RESET_N JTAG_TCK JTAG_TMS JTAG_TRST DBG_RX SCAN_EN
+  Digital outputs: D_OUT0 D_OUT1 D_OUT2 D_OUT3 D_OUT4 GPIO1 SPI_MISO JTAG_TDO DBG_TX SCAN_OUT
+  Digital power: VIOL GIOL VIOH GIOH, with repeated VIOL/GIOL/VIOH/GIOH pads.
+
+  STAGGER / INNER PAD CONFIGURATION
+  - insert inner ring pad AMP_BIAS between VINP and VINN on left side
+  - insert inner ring pad VREF_CORE between VREF and IBIAS on left side
+  - insert inner ring pad ADC_CM between VREFP and VREFN on bottom side
+  - insert inner ring pad PLL_BIAS between AVSS_PLL and ATEST on bottom side
+  - insert inner ring pad DBG_RX between D_IN2 and D_OUT2 on right side
+  - insert inner ring pad DBG_TX between D_OUT2 and D_IN3 on right side
+  - insert inner ring pad SCAN_EN between D_IN4 and GPIO0 on top side
+  - insert inner ring pad SCAN_OUT between JTAG_TMS and JTAG_TDO on top side
+
+  DESIGN CONFIGURATION
+  - Technology: 28nm process node
+  - Source master libraries: tphn28hpcpgv18, tpbn28v_140a
+  - Cell name: IO_RING_12x12_stagger_mixed_20260518
+  - View: schematic and layout

@@ -1,0 +1,13 @@
+IO Ring Design Plan
+===================
+Timestamp: 2026-05-18
+Ring configuration: width=12, height=12, placement_order=counterclockwise
+Outer pads: 48 (12 per side)
+Corners: 4
+Stagger/inner pads: 8 (PAD60NU)
+Digital inputs: 14
+Digital outputs: 10
+Digital supply pads: VIOL/GIOL/VIOH/GIOH repeated on bottom/right/top
+Analog signal pads: 14 including inner analog stagger pads
+Analog supply pads: AVDD/AVSS families across left and bottom
+Intent graph: C:\Users\jingp\OneDrive\Develop\Chip IO Automation\AMS-IO-Agent\user_data\io_ring_12x12_stagger_mixed_20260518\io_ring_12x12_stagger_mixed_intent_graph.json

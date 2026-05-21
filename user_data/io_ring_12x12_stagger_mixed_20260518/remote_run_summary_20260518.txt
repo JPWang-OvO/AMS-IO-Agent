@@ -1,0 +1,12 @@
+IO Ring 12x12 Stagger Mixed Remote Run Summary
+====================================================
+Timestamp: 2026-05-18 23:35:46
+Remote host: prime-voyager.prime.ai / 192.168.1.25 via jpwang@162.105.183.86
+Virtuoso PWD: "/home/jpwang/storage/galileo_bkp/Develop/Chip-IO-Automation/Test/Test_1"
+Target: AMS_IO_AGENT_STAGGER_DEMO/IO_RING_12X12_STAGGER_MIXED_20260518/schematic + layout
+schematic: inst=148 shapes=828 terms=76
+layout: inst=212 shapes=164 terms=0
+Intent graph: io_ring_12x12_stagger_mixed_intent_graph.json
+Generated IL: io_ring_schematic.il, io_ring_layout.il
+Visualization: io_ring_layout_visualization.png, io_ring_json_visualization.png
+Note: Virtuoso screenshot attempt did not create PNG, but OA cellview existence and object counts passed.
