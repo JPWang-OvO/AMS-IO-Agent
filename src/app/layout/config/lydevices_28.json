@@ -118,11 +118,10 @@
     "default_view": "layout",
     "corner_master": "PCORNERA_G",
     "pad_master": "PDB3AC_V_G",
-    "pad_library": "PAD",
+    "pad_library": "tpbn28v_140a",
     "pad60_master": "PAD60GU",
     "pad60nu_master": "PAD60NU",
     "filler_master": "PFILLER20A_G",
     "separator_master": "PRCUTA_G"
   }
 }
-

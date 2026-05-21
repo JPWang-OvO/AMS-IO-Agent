@@ -40,6 +40,73 @@ class SkillGeneratorT28:
             return f"{prefix}_CORE{index_part}"
         else:
             return f"{signal_name}_CORE"
+
+    def _format_net_label(self, label: str) -> str:
+        """Format net labels the same way as the schematic generator."""
+        import re
+        match = re.match(r'(\w+)<([^>]+)>_(\w+)', label)
+        if match:
+            prefix = match.group(1)
+            index = match.group(2)
+            suffix = match.group(3)
+            return f"{prefix}_{suffix}<{index}>"
+        return label
+
+    def _get_pin_connection_label(self, pad: dict, pin_names: List[str], fallback: str = None) -> str:
+        pin_connection = pad.get("pin_connection", {})
+        for pin_name in pin_names:
+            label = pin_connection.get(pin_name, {}).get("label")
+            if label:
+                return self._format_net_label(label)
+        if fallback is not None:
+            return self._format_net_label(fallback)
+        return self._format_net_label(pad["name"])
+
+    def _get_bonding_label(self, pad: dict) -> str:
+        """Return the layout bonding pin label corresponding to the schematic pin."""
+        device = pad.get("device", "")
+
+        if device.startswith("PDB3AC"):
+            return self._get_pin_connection_label(pad, ["AIO"])
+        if device.startswith("PDDW16SDGZ"):
+            return self._get_pin_connection_label(pad, ["PAD"])
+        if device.startswith("PVDD1DGZ"):
+            return self._get_pin_connection_label(pad, ["VDD"])
+        if device.startswith("PVSS1DGZ"):
+            return self._get_pin_connection_label(pad, ["VSS"])
+        if device.startswith("PVDD2POC"):
+            return self._get_pin_connection_label(pad, ["VDDPST"])
+        if device.startswith("PVSS2DGZ"):
+            return self._get_pin_connection_label(pad, ["VSSPST"])
+        if device.startswith("PVDD3AC"):
+            return self._get_pin_connection_label(pad, ["TACVDD"])
+        if device.startswith("PVSS3AC"):
+            return self._get_pin_connection_label(pad, ["TACVSS"])
+        if device.startswith("PVDD3A"):
+            return self._get_pin_connection_label(pad, ["TAVDD"])
+        if device.startswith("PVSS3A"):
+            return self._get_pin_connection_label(pad, ["TAVSS"])
+        if device.startswith("PVDD1AC"):
+            return self._get_pin_connection_label(pad, ["AVDD"])
+        if device.startswith("PVSS1AC"):
+            return self._get_pin_connection_label(pad, ["AVSS"])
+
+        return self._get_pin_connection_label(pad, [])
+
+    def _get_core_label(self, pad: dict) -> str:
+        """Return the layout core-side pin label corresponding to the schematic pin."""
+        device = pad.get("device", "")
+
+        if device.startswith("PDDW16SDGZ"):
+            if pad.get("io_direction", pad.get("direction", "input")) == "input":
+                return self._get_pin_connection_label(pad, ["C"], self._format_core_label(pad["name"]))
+            return self._get_pin_connection_label(pad, ["I"], self._format_core_label(pad["name"]))
+        if device.startswith("PVDD3AC") or device.startswith("PVDD3A"):
+            return self._get_pin_connection_label(pad, ["AVDD"], self._format_core_label(pad["name"]))
+        if device.startswith("PVSS3AC") or device.startswith("PVSS3A"):
+            return self._get_pin_connection_label(pad, ["AVSS"], self._format_core_label(pad["name"]))
+
+        return self._format_core_label(pad["name"])
     
     def _get_skill_params(self, process_node: str, ring_config: dict) -> Dict[str, Any]:
         """Get skill parameters from config, with fallback to defaults"""
@@ -381,7 +448,7 @@ class SkillGeneratorT28:
                     pin_pos = f"list({x + offsets['I']} {base_y})"
                 
                 # Create pin label
-                core_label = self._format_core_label(pad["name"])
+                core_label = self._get_core_label(pad)
                 skill_commands.append(f'dbCreateLabel(cv list("M4" "pin") {pin_pos} "{core_label}" "centerLeft" "R90" "roman" 2)')
                 
             elif orient == "R90":  # Right edge pad
@@ -402,7 +469,7 @@ class SkillGeneratorT28:
                     pin_pos = f"list({base_x} {y + offsets['I']})"
                 
                 # Create pin label
-                core_label = self._format_core_label(pad["name"])
+                core_label = self._get_core_label(pad)
                 skill_commands.append(f'dbCreateLabel(cv list("M4" "pin") {pin_pos} "{core_label}" "centerRight" "R0" "roman" 2)')
             
             elif orient == "R180":  # Top edge pad
@@ -423,7 +490,7 @@ class SkillGeneratorT28:
                     pin_pos = f"list({x - offsets['I']} {base_y})"
                 
                 # Create pin label
-                core_label = self._format_core_label(pad["name"])
+                core_label = self._get_core_label(pad)
                 skill_commands.append(f'dbCreateLabel(cv list("M4" "pin") {pin_pos} "{core_label}" "centerRight" "R90" "roman" 2)')
             
             elif orient == "R270":  # Left edge pad
@@ -444,7 +511,7 @@ class SkillGeneratorT28:
                     pin_pos = f"list({base_x} {y - offsets['I']})"
                 
                 # Create pin label
-                core_label = self._format_core_label(pad["name"])
+                core_label = self._get_core_label(pad)
                 skill_commands.append(f'dbCreateLabel(cv list("M4" "pin") {pin_pos} "{core_label}" "centerLeft" "R0" "roman" 2)')
         
         return skill_commands
@@ -462,7 +529,7 @@ class SkillGeneratorT28:
         for pad in outer_pads:
             x, y = pad["position"]
             orient = pad["orientation"]
-            name = pad["name"]
+            name = self._get_bonding_label(pad)
             device = pad.get("device", "")
             
             # Calculate pin label position from config
@@ -499,7 +566,7 @@ class SkillGeneratorT28:
                     core_pos = f'list({x + ring_config["pad_height"] - 0.1} {y - 10})'
                     core_just, core_orient = "centerLeft", "R0"
                 
-                core_label = self._format_core_label(name)
+                core_label = self._get_core_label(pad)
                 skill_commands.append(f'dbCreateLabel(cv list("M2" "pin") {core_pos} "{core_label}" "{core_just}" "{core_orient}" "roman" 2)')
         
         # Main pin labels for inner pads (move 152 units inward, opposite direction)
@@ -513,7 +580,7 @@ class SkillGeneratorT28:
                 position, orient = self.inner_pad_handler.calculate_inner_pad_position(inner_pad["position"], outer_pads, ring_config)
             
             x, y = position
-            name = inner_pad["name"]
+            name = self._get_bonding_label(inner_pad)
             device = inner_pad.get("device", "")
             
             # Calculate pin label position for inner pads (move inward) and direction (opposite to outer)
@@ -548,8 +615,7 @@ class SkillGeneratorT28:
                     core_pos = f'list({x + ring_config["pad_height"] - 0.1} {y - 10})'
                     core_just, core_orient = "centerLeft", "R0"
                 
-                core_label = self._format_core_label(name)
+                core_label = self._get_core_label(inner_pad)
                 skill_commands.append(f'dbCreateLabel(cv list("M2" "pin") {core_pos} "{core_label}" "{core_just}" "{core_orient}" "roman" 2)')
         
         return skill_commands
-
