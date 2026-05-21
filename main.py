@@ -9,6 +9,10 @@ from pathlib import Path
 import sys
 import os
 
+for stream in (sys.stdout, sys.stderr):
+    if hasattr(stream, "reconfigure"):
+        stream.reconfigure(encoding="utf-8")
+
 # Add project root to path
 project_root = Path(__file__).parent
 sys.path.append(str(project_root))
