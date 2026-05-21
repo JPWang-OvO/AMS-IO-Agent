@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 from typing import Optional, Tuple
+from pathlib import Path
 import os
 import json
+import re
+import shutil
+import time
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -123,6 +127,126 @@ def _escape_path_for_skill(path: str) -> str:
     return path.replace("\\", "\\\\").replace('"', '\\"')
 
 
+def _escape_skill_string(value: str) -> str:
+    return value.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _skill_success(value: str) -> bool:
+    cleaned = (value or "").strip().lower()
+    return cleaned not in {"", "nil", "none"}
+
+
+def _strip_skill_string(value: str) -> str:
+    cleaned = (value or "").strip()
+    if len(cleaned) >= 2 and cleaned[0] == '"' and cleaned[-1] == '"':
+        return cleaned[1:-1]
+    return cleaned
+
+
+def ensure_design_library(
+    lib: str,
+    tech_lib: Optional[str] = None,
+    lib_path: Optional[str] = None,
+    timeout: int = 30,
+) -> Tuple[bool, str]:
+    """
+    Ensure a Virtuoso design library exists and is bound to a real technology library.
+
+    The helper is intentionally conservative: it creates a missing target library in the
+    current Virtuoso working directory and binds only missing/default tech bindings. It
+    does not replace an existing non-default technology binding.
+    """
+    if not lib:
+        return False, "Missing target library name"
+
+    tech_lib = tech_lib or os.getenv("VIRTUOSO_TECH_LIB") or os.getenv("DESIGN_TECH_LIB") or "tsmcN28"
+    lib_s = _escape_skill_string(lib)
+    tech_s = _escape_skill_string(tech_lib)
+
+    if use_ramic_bridge():
+        details = []
+
+        def get_lib_obj() -> str:
+            return rb_exec(f'ddGetObj("{lib_s}")', timeout=timeout)
+
+        if not _skill_success(get_lib_obj()):
+            pwd_raw = rb_exec('getShellEnvVar("PWD")', timeout=timeout)
+            virtuoso_pwd = _strip_skill_string(pwd_raw)
+            if not virtuoso_pwd:
+                return False, "Cannot determine Virtuoso working directory from PWD"
+
+            target_path = Path(lib_path) if lib_path else Path(virtuoso_pwd) / lib
+            target_path.mkdir(parents=True, exist_ok=True)
+            details.append(f"created directory {target_path}")
+
+            cds_lib = Path(virtuoso_pwd) / "cds.lib"
+            define_re = re.compile(rf"^\s*DEFINE\s+{re.escape(lib)}\s+", re.IGNORECASE)
+            if cds_lib.exists():
+                text = cds_lib.read_text(encoding="utf-8", errors="ignore")
+                if not any(define_re.match(line) for line in text.splitlines()):
+                    backup = cds_lib.with_name(
+                        f"{cds_lib.name}.backup_before_auto_define_{int(time.time())}"
+                    )
+                    shutil.copy2(cds_lib, backup)
+                    define_path = str(target_path)
+                    try:
+                        define_path = str(target_path.relative_to(cds_lib.parent))
+                    except ValueError:
+                        pass
+                    with cds_lib.open("a", encoding="utf-8") as f:
+                        f.write(
+                            f"\n# AMS-IO-Agent auto-created library\n"
+                            f"DEFINE {lib} {define_path}\n"
+                        )
+                    details.append(f"added DEFINE to {cds_lib}")
+
+            rb_exec("ddUpdateLibList()", timeout=timeout)
+
+            if not _skill_success(get_lib_obj()):
+                path_s = _escape_skill_string(str(target_path))
+                rb_exec(f'ddCreateLib("{lib_s}" "{path_s}")', timeout=timeout)
+                rb_exec("ddUpdateLibList()", timeout=timeout)
+
+            if not _skill_success(get_lib_obj()):
+                return False, f"Failed to create or register library {lib}"
+
+        tech_name = _strip_skill_string(
+            rb_exec(
+                f'let((d tf) d=ddGetObj("{lib_s}") tf=techGetTechFile(d) '
+                f'if(tf then tf~>libName else "nil"))',
+                timeout=timeout,
+            )
+        )
+        if tech_name in {"", "nil", "cdsDefTechLib"}:
+            bind_ret = rb_exec(
+                f'let((d) d=ddGetObj("{lib_s}") techBindTechFile(d "{tech_s}") '
+                f'techGetTechFile(d)~>libName)',
+                timeout=timeout,
+            )
+            bound_name = _strip_skill_string(bind_ret)
+            if bound_name != tech_lib:
+                return False, f"Failed to bind {lib} to tech library {tech_lib}: {bind_ret}"
+            details.append(f"bound to tech library {tech_lib}")
+        else:
+            details.append(f"existing tech library {tech_name}")
+
+        return True, "; ".join(details) if details else f"Library {lib} is ready"
+
+    try:
+        from skillbridge import Workspace  # type: ignore
+
+        ws = Workspace.open()
+        try:
+            lib_obj = ws["ddGetObj"](lib)
+            if not lib_obj:
+                return False, "Automatic library creation is only implemented for RAMIC Bridge"
+            return True, f"Library {lib} is ready"
+        finally:
+            ws.close()
+    except Exception as e:
+        return False, f"Failed to check library {lib}: {e}"
+
+
 def load_skill_file(file_path: str, timeout: int = 60) -> bool:
     """
     Load a .il/.skill file in Virtuoso via the active bridge.
@@ -198,6 +322,42 @@ def ui_zoom_absolute_scale(scale: float, timeout: int = 10) -> None:
                 ws.close()
         except Exception:
             pass
+
+
+def ui_show_all_hierarchy_levels(timeout: int = 10) -> bool:
+    """
+    Apply the Layout Shift+F bindkey behavior before screenshots.
+
+    In the current Virtuoso setup, Shift+F is bound to:
+        hiGetCurrentWindow()->stopLevel = dbGetMaxHierDepth()-1
+    """
+    skill = (
+        'let((w target) '
+        'w=hiGetCurrentWindow() '
+        'target=dbGetMaxHierDepth()-1 '
+        'if(w then progn(w->stopLevel = target sprintf(nil "%L" w->stopLevel)) else "nil"))'
+    )
+    if use_ramic_bridge():
+        ret = rb_exec(skill, timeout=timeout)
+        cleaned = (ret or "").strip().strip('"')
+        try:
+            return int(cleaned) >= 0
+        except ValueError:
+            return cleaned.lower() not in {"", "nil", "none"}
+    try:
+        from skillbridge import Workspace  # type: ignore
+
+        ws = Workspace.open()
+        try:
+            # Some skillbridge versions expose eval, some don't. Keep this best-effort.
+            if hasattr(ws, "eval"):
+                ret = ws.eval(skill)
+                return bool(ret)
+            return False
+        finally:
+            ws.close()
+    except Exception:
+        return False
 
 
 def _default_view_type_for(view: str) -> str:
@@ -523,4 +683,3 @@ def execute_csh_script(script_path: str, *args, timeout: int = 300) -> str:
                 return f"Local csh execution failed: {stderr}"
         except Exception as e:
             return f"Local csh execution error: {str(e)}"
-

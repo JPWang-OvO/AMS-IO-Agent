@@ -1,4 +1,4 @@
-#!/usr/bin/env python2.7
+#!/usr/bin/env python
 """
 RAMIC Bridge Daemon - Virtuoso Skill Bridge Service (Python 2.7 Version)
 
@@ -12,12 +12,6 @@ Architecture:
 
 Usage: python ramic_bridge_daemon_27.py <host> <port>
 Example: python ramic_bridge_daemon_27.py 127.0.0.1 65432
-
-Python 2.7 Compatibility Notes:
-- Uses 'print' statement instead of 'print()' function
-- Uses 'except Exception, e' instead of 'except Exception as e'
-- Uses 'unicode' type for string handling
-- Uses 'range()' instead of 'xrange()' for small ranges
 """
 
 import sys
@@ -109,7 +103,7 @@ def watchdog_callback():
         except Exception:
             pass
 
-def read_until_delimiter(start_ok=b'\x02', start_err=b'\x15', end=b'\x1e'):
+def read_until_delimiter(start_ok='\x02', start_err='\x15', end='\x1e'):
     """
     Read data from Virtuoso's stdout until specific delimiters are found.
     
@@ -126,7 +120,7 @@ def read_until_delimiter(start_ok=b'\x02', start_err=b'\x15', end=b'\x1e'):
         - Responses end with RS (0x1E)
         - This function handles the binary protocol between daemon and Virtuoso
     """
-    result = bytearray()
+    result = []
     
     # Wait for start marker
     while True:
@@ -147,11 +141,7 @@ def read_until_delimiter(start_ok=b'\x02', start_err=b'\x15', end=b'\x1e'):
             # Python 2.7 compatibility: return string directly
             return "\x15TimeoutError"
     
-    # Python 2.7 compatibility: convert string to bytes for bytearray
-    if isinstance(ch, str):
-        result.extend(ch.encode('latin1'))
-    else:
-        result.extend(ch)
+    result.append(ch)
     
     # Read content until end marker
     while True:
@@ -164,11 +154,7 @@ def read_until_delimiter(start_ok=b'\x02', start_err=b'\x15', end=b'\x1e'):
                 continue
             if ch == end:
                 break
-            # Python 2.7 compatibility: convert string to bytes for bytearray
-            if isinstance(ch, str):
-                result.extend(ch.encode('latin1'))
-            else:
-                result.extend(ch)
+            result.append(ch)
         except IOError as e:
             if e.errno == errno.EAGAIN or e.errno == errno.EWOULDBLOCK:
                 # No data available, check timeout and continue
@@ -179,7 +165,15 @@ def read_until_delimiter(start_ok=b'\x02', start_err=b'\x15', end=b'\x1e'):
             else:
                 raise
     
-    return result
+    return "".join(result)
+
+
+def send_text(conn, data):
+    """Send text or bytes to the TCP client."""
+    if isinstance(data, bytes):
+        conn.sendall(data)
+    else:
+        conn.sendall(str(data).encode('utf-8'))
 
 def handle_external_connection(conn, addr):
     """
@@ -201,7 +195,8 @@ def handle_external_connection(conn, addr):
     try:
         # Receive JSON formatted request data
         data = conn.recv(1024*1024)
-        # Python 2.7 compatibility: data is already string, no need to decode
+        if isinstance(data, bytes):
+            data = data.decode('utf-8')
         request_data = json.loads(data)
         
         skill_code = request_data["skill"]
@@ -210,10 +205,9 @@ def handle_external_connection(conn, addr):
         # Reset timeout flag
         timeout_flag = False
         
-        # Send skill script to Virtuoso
-        # Python 2.7 compatibility: ensure skill_code is string
-        if hasattr(skill_code, 'encode'):  # Check if it's unicode
-            skill_code = skill_code.encode('utf-8')
+        # Send skill script to Virtuoso.
+        if not isinstance(skill_code, str):
+            skill_code = str(skill_code)
         
         # Clear stdin buffer before writing (non-blocking read until empty)
   
@@ -246,27 +240,15 @@ def handle_external_connection(conn, addr):
         # Cancel watchdog timer
         watchdog_timer.cancel()
         
-        # Python 2.7 compatibility: handle returnData properly
-        if isinstance(returnData, bytearray):
-            conn.sendall(str(returnData))
-        elif hasattr(returnData, 'encode'):  # Check if it's unicode
-            conn.sendall(returnData.encode('utf-8'))
-        else:
-            conn.sendall(returnData)
+        send_text(conn, returnData)
             
     except ValueError as e:
-        # Python 2.7 compatibility: handle JSON decode errors
         error_msg = "\x15JSONDecodeError: {0}".format(str(e))
-        if hasattr(error_msg, 'encode'):  # Check if it's unicode
-            error_msg = error_msg.encode('utf-8')
-        conn.sendall(error_msg)
+        send_text(conn, error_msg)
     except Exception as e:
-        # Python 2.7 compatibility: except Exception, e syntax
         traceback.print_exc()
         error_msg = "\x15{0}".format(str(e))
-        if hasattr(error_msg, 'encode'):  # Check if it's unicode
-            error_msg = error_msg.encode('utf-8')
-        conn.sendall(error_msg)
+        send_text(conn, error_msg)
     finally:
         # Ensure watchdog timer is cleaned up
         timeout_flag = True

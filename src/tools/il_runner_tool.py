@@ -12,10 +12,12 @@ from .bridge_utils import (
     save_current_cellview,
     ui_redraw,
     ui_zoom_absolute_scale,
+    ui_show_all_hierarchy_levels,
     load_script_and_take_screenshot,
     load_script_and_take_screenshot_verbose,
     open_cell_view_by_type,
     ge_open_window,
+    ensure_design_library,
 )
 
 @tool
@@ -33,8 +35,11 @@ def run_il_file(il_file_path: str, lib: str, cell: str, view: str = "layout") ->
         String description of the run result
     """
     try:
+        lib_ok, lib_msg = ensure_design_library(lib, timeout=30)
+        if not lib_ok:
+            return f"鉂?Error: Failed to prepare design library {lib}: {lib_msg}"
         # Open specified cellView and set as current edit view
-        ok = open_cell_view_by_type(lib, cell, view=view, view_type=None, mode="w", timeout=30)
+        ok = open_cell_view_by_type(lib, cell, view=view, view_type=None, mode="a", timeout=30)
         if not ok:
             return f"❌ Error: Failed to open cellView {lib}/{cell}/{view}"
         # Open window to display the cellView
@@ -96,8 +101,11 @@ def run_il_file_with_save(il_file_path: str, lib: str, cell: str, view: str = "l
         String description of the run result
     """
     try:
+        lib_ok, lib_msg = ensure_design_library(lib, timeout=30)
+        if not lib_ok:
+            return f"鉂?Error: Failed to prepare design library {lib}: {lib_msg}"
         # Open specified cellView and set as current edit view
-        ok = open_cell_view_by_type(lib, cell, view=view, view_type=None, mode="w", timeout=30)
+        ok = open_cell_view_by_type(lib, cell, view=view, view_type=None, mode="a", timeout=30)
         if not ok:
             return f"❌ Error: Failed to open cellView {lib}/{cell}/{view}"
         # Open window to display the cellView
@@ -201,8 +209,19 @@ def list_il_files(directory: str = "output") -> str:
     except Exception as e:
         return f"❌ Error occurred while listing il files: {e}" 
 
+def _should_show_all_layers(view: str, show_all_layers: bool) -> bool:
+    return show_all_layers and (view or "").strip().lower().startswith("layout")
+
+
 @tool
-def run_il_with_screenshot(il_file_path: str, lib: str, cell: str, screenshot_path: Optional[str] = None, view: str = "layout") -> str:
+def run_il_with_screenshot(
+    il_file_path: str,
+    lib: str,
+    cell: str,
+    screenshot_path: Optional[str] = None,
+    view: str = "layout",
+    show_all_layers: bool = True,
+) -> str:
     """
     Run il file using skillbridge library and save screenshot
     
@@ -212,6 +231,7 @@ def run_il_with_screenshot(il_file_path: str, lib: str, cell: str, screenshot_pa
         cell: target cell name (required)
         screenshot_path: Optional absolute/relative path to save the screenshot. If None, will save to output/screenshots/virtuoso_<stem>_<timestamp>.png
         view: target view name (default: "layout")
+        show_all_layers: For layout screenshots, apply the Shift+F behavior before capture (default: True). Set False to keep the current hierarchy display depth.
         
     Returns:
         JSON format string containing execution status, screenshot path and observation information
@@ -224,8 +244,12 @@ def run_il_with_screenshot(il_file_path: str, lib: str, cell: str, screenshot_pa
     }
     
     try:
+        lib_ok, lib_msg = ensure_design_library(lib, timeout=30)
+        if not lib_ok:
+            result_dict["message"] = f"鉂?Error: Failed to prepare design library {lib}: {lib_msg}"
+            return json.dumps(result_dict, ensure_ascii=False)
         # Open specified cellView and set as current edit view first
-        ok = open_cell_view_by_type(lib, cell, view=view, view_type=None, mode="w", timeout=30)
+        ok = open_cell_view_by_type(lib, cell, view=view, view_type=None, mode="a", timeout=30)
         if not ok:
             result_dict["message"] = f"❌ Error: Failed to open cellView {lib}/{cell}/{view}"
             return json.dumps(result_dict, ensure_ascii=False)
@@ -287,6 +311,11 @@ def run_il_with_screenshot(il_file_path: str, lib: str, cell: str, screenshot_pa
         except Exception as se:
             result_dict["observations"].append(f"❌ Exception during save: {se}")
         ui_redraw(timeout=10)
+        if _should_show_all_layers(view, show_all_layers):
+            if ui_show_all_hierarchy_levels(timeout=10):
+                result_dict["observations"].append("👁️ Applied layout Shift+F display depth before screenshot")
+            else:
+                result_dict["observations"].append("⚠️ Failed to apply layout Shift+F display depth before screenshot")
         ui_zoom_absolute_scale(0.9, timeout=10)
         sleep(2.0)
         # Determine screenshot save path (external path takes precedence)
@@ -339,7 +368,12 @@ def clear_all_figures_in_window() -> str:
         return f"❌ Error occurred while executing clear operation: {e}" 
 
 @tool
-def screenshot_current_window(lib: Optional[str] = None, cell: Optional[str] = None, view: str = "layout") -> str:
+def screenshot_current_window(
+    lib: Optional[str] = None,
+    cell: Optional[str] = None,
+    view: str = "layout",
+    show_all_layers: bool = True,
+) -> str:
     """
     Take screenshot of current Virtuoso window only, without running IL file.
     If lib and cell are provided, opens the specified cellview window before taking screenshot.
@@ -348,6 +382,7 @@ def screenshot_current_window(lib: Optional[str] = None, cell: Optional[str] = N
         lib: Library name (optional)
         cell: Cell name (optional)
         view: View name (default: layout)
+        show_all_layers: For layout screenshots, apply the Shift+F behavior before capture (default: True). Set False to keep the current hierarchy display depth.
     
     Returns:
         JSON string containing screenshot path, status and timestamp.
@@ -378,6 +413,10 @@ def screenshot_current_window(lib: Optional[str] = None, cell: Optional[str] = N
         
         # Redraw and zoom using unified helpers
         ui_redraw(timeout=10)
+        if _should_show_all_layers(view, show_all_layers):
+            result["show_all_layers"] = ui_show_all_hierarchy_levels(timeout=10)
+        else:
+            result["show_all_layers"] = False
         ui_zoom_absolute_scale(0.9, timeout=10)
         sleep(2.0)
 
