@@ -62,4 +62,3 @@ def test_analog_provider_bonding_and_core_labels_are_distinct():
     assert "AVDD_CORE" in labels
     assert "AVDD_L" not in labels
     assert "AVDD_L_CORE" not in labels
-
