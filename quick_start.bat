@@ -8,6 +8,11 @@ setlocal enabledelayedexpansion
 REM Get script directory
 set "SCRIPT_DIR=%~dp0"
 cd /d "%SCRIPT_DIR%"
+if "%COMPUTERNAME%"=="" (
+    set "VENV_NAME=.venv-local"
+) else (
+    set "VENV_NAME=.venv-%COMPUTERNAME%"
+)
 
 echo.
 echo ========================================
@@ -25,12 +30,12 @@ echo [SUCCESS] Setup scripts found
 echo.
 
 REM Step 2: Check if setup has already been run
-if exist ".venv" if exist ".env" (
+if exist "%VENV_NAME%" if exist ".env" (
     echo [2/3] Setup already completed
     echo [SUCCESS] Virtual environment exists
     echo [SUCCESS] Configuration file (.env) exists
     echo.
-    echo Note: If you want to re-run setup, delete .venv and .env first
+    echo Note: If you want to re-run setup, delete %VENV_NAME% and .env first
     echo.
     
     REM Ask if user wants to continue anyway
@@ -38,7 +43,7 @@ if exist ".venv" if exist ".env" (
     if /i not "!answer!"=="y" (
         echo.
         echo Setup skipped. You can now:
-        echo   .venv\Scripts\activate.bat  # Activate virtual environment
+        echo   %VENV_NAME%\Scripts\activate.bat  # Activate virtual environment
         echo   python main.py               # Start the agent
         exit /b 0
     )

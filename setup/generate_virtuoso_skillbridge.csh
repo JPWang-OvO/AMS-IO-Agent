@@ -29,6 +29,9 @@ cd "$SCRIPT_ABS/.."
 set PROJECT_ROOT = "`pwd`"
 cd $CURPWD
 
+set HOST_NAME = `hostname | sed 's/\..*$//' | sed 's/.*-//'`
+set VENV_NAME = ".venv-$HOST_NAME"
+
 # Main function
 main:
     cd "$PROJECT_ROOT"
@@ -38,13 +41,13 @@ main:
     set OUTPUT_FULL_PATH = "$PROJECT_ROOT/$OUTPUT_FILE"
     
     # Get skillbridge path (from virtual environment)
-    if (! -f ".venv/bin/skillbridge") then
+    if (! -f "$VENV_NAME/bin/skillbridge") then
         print_error "[skillbridge] Not installed in virtual environment [Please run: pip install skillbridge]"
         exit 1
     endif
     
     # Use skillbridge from virtual environment
-    .venv/bin/skillbridge path >& /tmp/skillbridge_path.tmp
+    "$VENV_NAME/bin/skillbridge" path >& /tmp/skillbridge_path.tmp
     set SKILLBRIDGE_PATH = `grep "python_server.il" /tmp/skillbridge_path.tmp | head -1`
     rm -f /tmp/skillbridge_path.tmp
     
@@ -83,4 +86,3 @@ main:
 
 # Run main function
 goto main
-

@@ -29,6 +29,9 @@ cd "$SCRIPT_ABS/.."
 set PROJECT_ROOT = "`pwd`"
 cd $CURPWD
 
+set HOST_NAME = `hostname | sed 's/\..*$//' | sed 's/.*-//'`
+set VENV_NAME = ".venv-$HOST_NAME"
+
 main:
     echo ""
     echo "================================="
@@ -69,23 +72,23 @@ install_uv:
     goto create_venv
 
 create_venv:
-    if (-d ".venv") then
-        print_info "[venv] Already exists"
+    if (-d "$VENV_NAME") then
+        print_info "[venv] Already exists: $VENV_NAME"
         goto install_dependencies
     endif
     
-    print_info "[venv] Creating Python 3.11..."
-    uv venv --python 3.11.11 .venv
-    print_success "[venv] Creation complete"
+    print_info "[venv] Creating Python 3.11: $VENV_NAME"
+    uv venv --python 3.11.11 "$VENV_NAME"
+    print_success "[venv] Creation complete: $VENV_NAME"
     goto install_dependencies
 
 install_dependencies:
-    if (! -f ".venv/bin/activate.csh") then
+    if (! -f "$VENV_NAME/bin/activate.csh") then
         print_error "[venv] Activation script not found"
         exit 1
     endif
     
-    source .venv/bin/activate.csh
+    source "$VENV_NAME/bin/activate.csh"
     
     if (! -f "requirements.txt") then
         print_error "[dependencies] requirements.txt not found"
@@ -199,7 +202,7 @@ show_completion_info:
     else
         echo "  3. Activate virtual environment:"
     endif
-    echo "     source .venv/bin/activate.csh"
+    echo "     source $VENV_NAME/bin/activate.csh"
     echo ""
     echo "  5. Start the agent:"
     echo "     python main.py"

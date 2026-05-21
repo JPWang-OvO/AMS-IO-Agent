@@ -15,6 +15,9 @@ endif
 
 cd "$SCRIPT_DIR"
 
+set HOST_NAME = `hostname | sed 's/\..*$//' | sed 's/.*-//'`
+set VENV_NAME = ".venv-$HOST_NAME"
+
 echo ""
 echo "========================================"
 echo "  AMS-IO-Agent Quick Start"
@@ -28,12 +31,12 @@ echo "✅ Permissions fixed"
 echo ""
 
 # Step 2: Check if setup has already been run
-if (-d ".venv" && -f ".env") then
+if (-d "$VENV_NAME" && -f ".env") then
     echo "[2/3] Setup already completed"
     echo "✅ Virtual environment exists"
     echo "✅ Configuration file (.env) exists"
     echo ""
-    echo "Note: If you want to re-run setup, delete .venv and .env first"
+    echo "Note: If you want to re-run setup, delete $VENV_NAME and .env first"
     echo ""
     
     # Ask if user wants to continue anyway
@@ -42,7 +45,7 @@ if (-d ".venv" && -f ".env") then
     if ("$answer" != "y" && "$answer" != "Y") then
         echo ""
         echo "Setup skipped. You can now:"
-        echo "  source .venv/bin/activate.csh  # Activate virtual environment"
+        echo "  source $VENV_NAME/bin/activate.csh  # Activate virtual environment"
         echo "  python main.py                  # Start the agent"
         exit 0
     endif
@@ -82,4 +85,3 @@ else
     echo "Please check the error messages above and try again."
     exit $SETUP_EXIT_CODE
 endif
-

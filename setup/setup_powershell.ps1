@@ -121,19 +121,21 @@ if (-not $uvInstalled) {
 Write-Host ""
 Write-Info "[3/5] Creating Python virtual environment..."
 
-$venvPath = Join-Path $ProjectRoot ".venv"
+$computerName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "local" }
+$venvName = ".venv-$computerName"
+$venvPath = Join-Path $ProjectRoot $venvName
 
 if (Test-Path $venvPath) {
     Write-Info "Virtual environment already exists at: $venvPath"
 } else {
     Write-Info "Creating virtual environment with Python 3.11..."
     try {
-        uv venv --python 3.11 .venv
+        uv venv --python 3.11 $venvName
         Write-Success "Virtual environment created"
     } catch {
         Write-Warning "Failed with Python 3.11, trying default Python..."
         try {
-            uv venv .venv
+            uv venv $venvName
             Write-Success "Virtual environment created with default Python"
         } catch {
             Write-Error "Failed to create virtual environment"
@@ -288,7 +290,7 @@ Write-Host "=================================" -ForegroundColor Green
 Write-Host ""
 
 Write-Success "Configuration completed:"
-Write-Host "  [OK] Python virtual environment (.venv)" -ForegroundColor Green
+Write-Host "  [OK] Python virtual environment ($venvName)" -ForegroundColor Green
 Write-Host "  [OK] Dependencies installed" -ForegroundColor Green
 Write-Host "  [OK] .env configuration file" -ForegroundColor Green
 Write-Host "  [OK] Required directories" -ForegroundColor Green
@@ -301,7 +303,7 @@ Write-Host "     - WANDOU_API_KEY" -ForegroundColor Gray
 Write-Host "     - OPENAI_API_KEY (if using OpenAI)" -ForegroundColor Gray
 Write-Host ""
 Write-Host "  2. Activate virtual environment:" -ForegroundColor White
-Write-Host "     .\.venv\Scripts\Activate.ps1" -ForegroundColor Cyan
+Write-Host "     .\$venvName\Scripts\Activate.ps1" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "  3. Run the application:" -ForegroundColor White
 Write-Host "     python main.py" -ForegroundColor Cyan

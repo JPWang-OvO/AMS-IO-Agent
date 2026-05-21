@@ -29,6 +29,9 @@ cd "$SCRIPT_ABS/.."
 set PROJECT_ROOT = "`pwd`"
 cd $CURPWD
 
+set HOST_NAME = `hostname | sed 's/\..*$//' | sed 's/.*-//'`
+set VENV_NAME = ".venv-$HOST_NAME"
+
 # Main function
 main:
     cd "$PROJECT_ROOT"
@@ -51,6 +54,7 @@ main:
     /bin/echo '; Execute in CIW: load("'$OUTPUT_FULL_PATH'")' >> $OUTPUT_FILE
     echo "" >> $OUTPUT_FILE
     echo "; Set environment variable" >> $OUTPUT_FILE
+    /bin/printf 'setShellEnvVar("RB_PYTHON_PATH" "%s")\n' "$PROJECT_ROOT/$VENV_NAME/bin/python" >> $OUTPUT_FILE
     /bin/printf 'setShellEnvVar("RB_DAEMON_PATH" "%s")\n' "$PROJECT_ROOT/src/scripts/ramic_bridge/ramic_bridge_daemon_27.py" >> $OUTPUT_FILE
     echo "" >> $OUTPUT_FILE
     echo "; Load RAMIC Bridge IL script" >> $OUTPUT_FILE

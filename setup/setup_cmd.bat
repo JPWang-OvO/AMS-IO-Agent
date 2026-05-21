@@ -10,6 +10,11 @@ REM Get project root directory
 set "SCRIPT_DIR=%~dp0"
 cd /d "%SCRIPT_DIR%.."
 set "PROJECT_ROOT=%cd%"
+if "%COMPUTERNAME%"=="" (
+    set "VENV_NAME=.venv-local"
+) else (
+    set "VENV_NAME=.venv-%COMPUTERNAME%"
+)
 
 echo.
 echo =================================
@@ -71,14 +76,14 @@ REM ================================================
 echo.
 echo [INFO] [3/5] Creating Python virtual environment...
 
-if exist ".venv" (
-    echo [INFO] Virtual environment already exists
+if exist "%VENV_NAME%" (
+    echo [INFO] Virtual environment already exists: %VENV_NAME%
 ) else (
-    echo [INFO] Creating virtual environment...
-    uv venv --python 3.11 .venv
+    echo [INFO] Creating virtual environment: %VENV_NAME%
+    uv venv --python 3.11 "%VENV_NAME%"
     if errorlevel 1 (
         echo [WARNING] Failed with Python 3.11, trying default...
-        uv venv .venv
+        uv venv "%VENV_NAME%"
         if errorlevel 1 (
             echo [ERROR] Failed to create virtual environment
             exit /b 1
@@ -94,7 +99,7 @@ echo.
 echo [INFO] [4/5] Installing dependencies...
 
 REM Activate virtual environment
-call .venv\Scripts\activate.bat
+call "%VENV_NAME%\Scripts\activate.bat"
 
 if exist "requirements.txt" (
     echo [INFO] Installing from requirements.txt...
@@ -183,7 +188,7 @@ echo   Setup Complete!
 echo =================================
 echo.
 echo [SUCCESS] Configuration completed:
-echo   [OK] Python virtual environment (.venv)
+echo   [OK] Python virtual environment (%VENV_NAME%)
 echo   [OK] Dependencies installed
 echo   [OK] .env configuration file
 echo   [OK] Required directories
@@ -191,7 +196,7 @@ echo.
 echo Next Steps:
 echo   1. Edit .env file and fill in your API keys
 echo   2. Activate virtual environment:
-echo      .venv\Scripts\activate.bat
+echo      %VENV_NAME%\Scripts\activate.bat
 echo   3. Run the application:
 echo      python main.py
 echo.

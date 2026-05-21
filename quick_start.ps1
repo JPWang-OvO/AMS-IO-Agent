@@ -34,12 +34,15 @@ Write-Success "Setup scripts found"
 Write-Host ""
 
 # Step 2: Check if setup has already been run
-if ((Test-Path ".venv") -and (Test-Path ".env")) {
+$ComputerName = if ($env:COMPUTERNAME) { $env:COMPUTERNAME } else { "local" }
+$VenvName = ".venv-$ComputerName"
+
+if ((Test-Path $VenvName) -and (Test-Path ".env")) {
     Write-Info "[2/3] Setup already completed"
     Write-Success "Virtual environment exists"
     Write-Success "Configuration file (.env) exists"
     Write-Host ""
-    Write-Host "Note: If you want to re-run setup, delete .venv and .env first"
+    Write-Host "Note: If you want to re-run setup, delete $VenvName and .env first"
     Write-Host ""
     
     # Ask if user wants to continue anyway
@@ -47,7 +50,7 @@ if ((Test-Path ".venv") -and (Test-Path ".env")) {
     if ($answer -ne "y" -and $answer -ne "Y") {
         Write-Host ""
         Write-Host "Setup skipped. You can now:"
-        Write-Host "  .venv\Scripts\Activate.ps1  # Activate virtual environment"
+        Write-Host "  .\$VenvName\Scripts\Activate.ps1  # Activate virtual environment"
         Write-Host "  python main.py              # Start the agent"
         exit 0
     }
