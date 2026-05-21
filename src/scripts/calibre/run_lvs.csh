@@ -11,8 +11,18 @@
 #   ./run_lvs.csh LLM_Layout_Design test_v2 layout T28
 
 # Initialize environment
-source /home/cshrc/.cshrc.cadence.IC618SP201
-source /home/cshrc/.cshrc.mentor
+# Prefer site setup scripts when available; otherwise use prime-voyager defaults.
+if ( -f /home/cshrc/.cshrc.cadence.IC618SP201 ) then
+    source /home/cshrc/.cshrc.cadence.IC618SP201
+else if ( -d /opt/cadence/IC231/tools/dfII/bin ) then
+    set path = ( /opt/cadence/IC231/tools/dfII/bin $path )
+endif
+
+if ( -f /home/cshrc/.cshrc.mentor ) then
+    source /home/cshrc/.cshrc.mentor
+else if ( -d /opt/mentor/Calibre2025/aok_cal_2025.2_14.11/bin ) then
+    set path = ( /opt/mentor/Calibre2025/aok_cal_2025.2_14.11/bin $path )
+endif
 
 # Determine script directory
 set SCRIPT_DIR = `dirname "$0"`
@@ -216,13 +226,29 @@ if ( ! -f "$lvsRuleFile" ) then
     echo "Error: LVS rule file not found: $lvsRuleFile"
     exit 1
 endif
-sed -e "s|@LAYOUT_PATH|${strmFile}|g" \
-    -e "s|@LAYOUT_PRIMARY|${topCell}|g" \
-    -e "s|@NETLIST_PATH|${netlistFile}|g" \
-    -e "s|@NETLIST_PRIMARY|${topCell}|g" \
-    -e "s|@RESULTS_DB|${topCell}.lvs.results|g" \
-    -e "s|@SUMMARY_REPORT|${topCell}.lvs.summary|g" \
-    "$lvsRuleFile" > "$runDir/$tmpRuleFile"
+if ( "$tech_node" =~ T28* || "$tech_node" =~ 28* ) then
+    setenv AMS_IO_LVS_BASE_DECK "$lvsRuleFile"
+    setenv AMS_IO_LVS_OUT_DECK "$runDir/$tmpRuleFile"
+    setenv AMS_IO_LVS_TOP_CELL "$topCell"
+    setenv AMS_IO_LVS_LAYOUT_PATH "$runDir/$strmFile"
+    setenv AMS_IO_LVS_NETLIST_PATH "$runDir/$netlistFile"
+    setenv AMS_IO_LVS_RUN_DIR "$runDir"
+    setenv AMS_IO_LVS_DFM_DIR "/opt/techlib/TSMC28mmWave/ANALOG_Nov_2021/Calibre/lvs/DFM"
+    python3 "${SCRIPT_DIR}/generate_t28_lvs_deck.py"
+    if ( $status != 0 ) then
+        echo "Error: Failed to generate T28 LVS deck"
+        exit 1
+    endif
+else
+    sed -e "s|@LAYOUT_PATH|${runDir}/${strmFile}|g" \
+        -e "s|@LAYOUT_PRIMARY|${topCell}|g" \
+        -e "s|@NETLIST_PATH|${runDir}/${netlistFile}|g" \
+        -e "s|@NETLIST_PRIMARY|${topCell}|g" \
+        -e "s|@RESULTS_DB|${runDir}/${topCell}.lvs.results|g" \
+        -e "s|@SUMMARY_REPORT|${runDir}/${topCell}.lvs.summary|g" \
+        -e "s|@SVDB_DIR|${runDir}/svdb|g" \
+        "$lvsRuleFile" > "$runDir/$tmpRuleFile"
+endif
 
 # Check if temporary rule file was created successfully
 if (! -f "$runDir/$tmpRuleFile") then
@@ -283,7 +309,7 @@ strmout -library $library \
 if ($status != 0) then
     echo "Error: XStream Out failed. Checking log file..."
     if (-f "$runDir/$logFile") then
-        echo "Contents of $runDir/$logFile:"
+        echo "Contents of ${runDir}/${logFile}:"
         cat "$runDir/$logFile"
     else
         echo "Log file not found: $runDir/$logFile"
@@ -313,7 +339,11 @@ ls -la
 
 pwd
 
-echo "LM_LICENSE_FILE: $LM_LICENSE_FILE"
+if ( $?LM_LICENSE_FILE ) then
+    echo "LM_LICENSE_FILE: $LM_LICENSE_FILE"
+else
+    echo "LM_LICENSE_FILE: <unset>"
+endif
 
 # Step 3: Run Calibre LVS
 echo "Step 3: Running Calibre LVS..."
